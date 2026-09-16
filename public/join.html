@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseDJ — Event check-in</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="narrow">
+    <a class="brand" href="/">PulseDJ</a>
+    <section style="margin-top:2.4rem">
+      <p class="kicker">Event check-in</p>
+      <h1 id="eventName">Loading…</h1>
+      <p class="fog" id="eventVenue"></p>
+    </section>
+
+    <section id="payGate" class="invoice" style="margin-top:1.6rem">
+      <p class="kicker">Door · $5 BTC</p>
+      <h3>Pay the exact amount. Gate unlocks after one confirmation.</h3>
+      <p class="fog" style="margin:0.5rem 0 1rem">Unique satoshis identify your ticket — same method as the ATN Scope Link store. No account. Save the access key.</p>
+      <button class="btn" id="payBtn" type="button">Create $5 invoice</button>
+      <p class="status" id="payStatus" hidden></p>
+      <div id="invoice" hidden>
+        <p class="amount"><span id="invBtc">—</span> BTC</p>
+        <p class="fog" id="invSats"></p>
+        <div class="qr" id="invQr"></div>
+        <p><code id="invAddr"></code> <button class="btn btn-ghost btn-sm" id="copyInv" type="button">Copy</button></p>
+        <p class="fog">Order <code id="invId"></code></p>
+        <p class="fog">Access key <code id="invKey"></code></p>
+        <p class="status" id="invStatus"></p>
+        <div class="cta-row">
+          <button class="btn btn-ghost" id="simPay" type="button" hidden>Mark paid (local dev)</button>
+        </div>
+      </div>
+    </section>
+
+    <form id="checkin" class="form" hidden>
+      <label>
+        <span class="kicker">1. Your name / alias</span>
+        <input class="field" id="displayName" required placeholder="DJ-floor name">
+      </label>
+      <div>
+        <span class="kicker">2. Tap at least 3 songs (<span id="pickCount">0</span>/3)</span>
+        <input class="field" id="search" placeholder="Search artist or track" style="margin-top:0.4rem">
+        <button class="btn btn-ghost btn-sm" id="customBtn" type="button" style="margin-top:0.5rem">Add custom song</button>
+        <div class="picks" id="picks" style="margin-top:0.6rem"></div>
+        <ul class="track-list" id="results" style="margin-top:0.6rem"></ul>
+      </div>
+      <fieldset class="consent">
+        <legend class="kicker">3. Required consents</legend>
+        <label>
+          <input type="checkbox" id="consentSongs">
+          <span>I share these song picks with PulseDJ so the DJ can build a crowd playlist for this event only.</span>
+        </label>
+        <label>
+          <input type="checkbox" id="consentHr">
+          <span>I agree that my smart-watch <strong>heart rate may be randomly sampled</strong> during the event.</span>
+        </label>
+      </fieldset>
+      <p class="status" id="gateHint"></p>
+      <button class="btn" id="enterBtn" type="submit">Enter the event</button>
+    </form>
+  </div>
+  <script type="module" src="/js/join.js"></script>
+</body>
+</html>

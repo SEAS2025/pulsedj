@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseDJ — crowd crate, $5 BTC door</title>
+  <meta name="description" content="QR check-in, crowd playlist by BPM, heart-rate vibe sampling. $5 Bitcoin entry.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="brand" href="/">PulseDJ</a>
+      <a class="btn btn-sm" href="#open">Open a night · $5 BTC</a>
+    </header>
+
+    <section class="hero">
+      <p class="kicker">Live DJ copilot · door fee in Bitcoin</p>
+      <h1>The floor picks the crate.<br>You keep the booth.</h1>
+      <p class="lead">Guests scan a QR, pay <strong>$5 in BTC</strong>, drop three songs, and optionally stream watch heart-rate. PulseDJ ranks the night by BPM so you always know what the room already wants.</p>
+      <div class="cta-row">
+        <a class="btn" href="#open">Create event</a>
+        <a class="btn btn-ghost" href="#how">How the door works</a>
+      </div>
+      <p class="fine">Same checkout as Scope Link: unique satoshi amount, one on-chain confirmation, no account, no email. Save the order key.</p>
+    </section>
+
+    <section class="stats" aria-label="What you get">
+      <div><b>$5</b><span class="fog">BTC door / guest</span></div>
+      <div><b>3</b><span class="fog">songs to check in</span></div>
+      <div><b>BPM</b><span class="fog">crowd crate sort</span></div>
+      <div><b>HR</b><span class="fog">random vibe samples</span></div>
+    </section>
+
+    <section class="grid-3" id="how">
+      <article class="card">
+        <p class="kicker">01 · Pay</p>
+        <h3>$5 exact sats</h3>
+        <p class="fog">Invoice uses a unique satoshi amount to one native SegWit address. After one confirmation the gate opens automatically.</p>
+      </article>
+      <article class="card">
+        <p class="kicker">02 · Pick</p>
+        <h3>Three tracks</h3>
+        <p class="fog">Search the crate or type Artist — Song. Votes stack. The booth playlist is the room, sorted slow to fast.</p>
+      </article>
+      <article class="card">
+        <p class="kicker">03 · Pulse</p>
+        <h3>Heart-rate vibe</h3>
+        <p class="fog">Consenting watches get sampled on a random 45–180s cadence. The booth shows a live room BPM — not a medical reading.</p>
+      </article>
+    </section>
+
+    <section id="open" style="margin: 3rem 0 1rem;">
+      <p class="kicker">Host</p>
+      <h2>Open tonight</h2>
+      <p class="fog">You get a booth URL and a join QR. Guests pay the door in Bitcoin before they can check in.</p>
+      <form class="form" id="createForm" style="max-width: 28rem;">
+        <label>
+          <span class="kicker">Event name</span>
+          <input class="field" name="name" required minlength="2" placeholder="Crowd Open" value="Crowd Open">
+        </label>
+        <label>
+          <span class="kicker">Venue</span>
+          <input class="field" name="venue" placeholder="Floor" value="Floor">
+        </label>
+        <button class="btn" type="submit">Create event</button>
+        <p class="status" id="createStatus" hidden></p>
+      </form>
+      <div id="created" class="invoice" hidden>
+        <p class="kicker">Booth is live</p>
+        <h3 id="createdName"></h3>
+        <p class="fog" id="createdVenue"></p>
+        <p style="margin-top:0.8rem"><span class="kicker">Join link</span><br><code id="joinUrl"></code></p>
+        <p style="margin-top:0.5rem"><span class="kicker">Host key — save this</span><br><code id="hostKey"></code></p>
+        <div class="cta-row">
+          <a class="btn" id="boothLink">Open booth</a>
+          <a class="btn btn-ghost" id="joinLink">Open guest gate</a>
+        </div>
+      </div>
+    </section>
+
+    <section style="margin-top: 2.5rem;">
+      <p class="kicker">Nights</p>
+      <h2>On this box</h2>
+      <div id="eventList" class="form" style="margin-top:1rem"></div>
+    </section>
+
+    <footer>
+      PulseDJ · $5 Bitcoin entry · not a medical device · payments are BTC only · one confirmation unlocks the floor.
+    </footer>
+  </div>
+  <script type="module" src="/js/home.js"></script>
+</body>
+</html>

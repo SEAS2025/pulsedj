@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseDJ — Booth</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="brand" href="/">PulseDJ</a>
+      <span class="kicker" id="statusLine">Booth</span>
+    </header>
+    <section class="hero" style="padding-top:0.5rem">
+      <p class="kicker">DJ booth</p>
+      <h1 id="eventName">Loading…</h1>
+      <p class="fog" id="eventVenue"></p>
+    </section>
+    <div class="layout-2">
+      <aside>
+        <article class="card">
+          <p class="kicker">Guest QR · $5 door</p>
+          <div class="qr" id="joinQr"></div>
+          <p class="fog" style="font-size:0.8rem">Guests pay $5 BTC then pick 3 songs.</p>
+          <p style="margin-top:0.6rem"><code id="joinUrl"></code></p>
+        </article>
+        <article class="card" style="margin-top:1rem">
+          <p class="kicker">Room pulse</p>
+          <div class="vibe-num" id="vibeBpm">—</div>
+          <p class="fog" id="vibeMeta">No samples yet</p>
+        </article>
+        <article class="card" style="margin-top:1rem">
+          <p class="kicker">Checked in</p>
+          <div id="guests" class="fog">—</div>
+        </article>
+      </aside>
+      <section>
+        <p class="kicker">Crowd crate · sorted by BPM</p>
+        <div class="playlist" id="playlist"></div>
+      </section>
+    </div>
+    <footer>PulseDJ booth · not a medical device · HR is a vibe meter only.</footer>
+  </div>
+  <script type="module" src="/js/booth.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseDJ — Floor</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="narrow">
+    <a class="brand" href="/">PulseDJ</a>
+    <section style="margin-top:2.4rem">
+      <p class="kicker">You're in</p>
+      <h1 id="hello">Welcome.</h1>
+      <p class="fog" id="meta"></p>
+    </section>
+    <article class="card" style="margin-top:1.4rem">
+      <p class="kicker">Heart-rate vibe</p>
+      <div class="vibe-num" id="hrNow">—</div>
+      <p class="fog" id="hrHint">Random samples every 45–180 seconds. Not a medical reading.</p>
+      <div class="cta-row">
+        <button class="btn" id="simHr" type="button">Send a sample now</button>
+      </div>
+    </article>
+    <section style="margin-top:1.4rem">
+      <p class="kicker">Crowd crate right now</p>
+      <div class="playlist" id="playlist"></div>
+    </section>
+  </div>
+  <script type="module" src="/js/floor.js"></script>
+</body>
+</html>
