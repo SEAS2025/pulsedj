@@ -1,0 +1,20 @@
+name = "pulsedj"
+main = "worker.js"
+compatibility_date = "2026-08-04"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+SITE_URL = "https://pulsedj.southeastaerialsystems.workers.dev"
+PULSEDJ_DEV = "0"
+
+# Persistent door/check-in data (required for production). Token needs Workers KV Storage Edit.
+# ./scripts/deploy-production.sh auto-fills id when permitted, or create in dashboard → paste id below.
+[[kv_namespaces]]
+binding = "PULSEDJ_STORE"
+id = "7b2844de6f174dfab012727e5d04f057"
+
+[observability]
+enabled = true

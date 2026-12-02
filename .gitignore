@@ -1,5 +1,5 @@
-node_modules/
-data/
-.env
-*.log
-.DS_Store
+# Rendered mixtape master (too large for GitHub / Workers); MP3 is the shipped asset.
+public/audio/mixes/ceokny9-stem-mixtape-30m.wav
+
+# Local door, guest, and host-key state
+data/store.json

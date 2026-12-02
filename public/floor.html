@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
+<body class="theme-halloween">
   <div class="narrow">
     <a class="brand" href="/">PulseDJ</a>
     <section style="margin-top:2.4rem">
@@ -19,15 +19,28 @@
       <p class="fog" id="meta"></p>
     </section>
     <article class="card" style="margin-top:1.4rem">
-      <p class="kicker">Heart-rate vibe</p>
+      <p class="kicker">Share your heart rate</p>
       <div class="vibe-num" id="hrNow">—</div>
-      <p class="fog" id="hrHint">Random samples every 45–180 seconds. Not a medical reading.</p>
-      <div class="cta-row">
-        <button class="btn" id="simHr" type="button">Send a sample now</button>
+      <p class="fog" id="hrHint">Connect a BLE heart-rate band (Chrome on Android), enter BPM from your watch app, or use the slider. Not a medical reading.</p>
+      <div class="cta-row" style="flex-wrap:wrap;gap:0.5rem;margin-top:0.8rem">
+        <button class="btn" id="bleConnect" type="button">Connect BLE monitor</button>
+        <button class="btn" id="sendHr" type="button">Send now</button>
       </div>
+      <label class="fog" style="display:block;margin-top:1rem;font-size:0.85rem" for="hrSlider">Manual BPM</label>
+      <input id="hrSlider" type="range" min="55" max="180" value="98" style="width:100%">
+      <p class="fog" style="margin-top:0.6rem;font-size:0.85rem">Paste from Apple Watch / Garmin / Fitbit app (e.g. <code>112 bpm</code>)</p>
+      <input id="hrPaste" type="text" inputmode="numeric" placeholder="112" style="width:100%;margin-top:0.35rem;padding:0.5rem">
+      <label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.75rem;font-size:0.85rem">
+        <input id="hrAuto" type="checkbox" checked>
+        Auto-send every 8s while this page is open
+      </label>
     </article>
     <section style="margin-top:1.4rem">
-      <p class="kicker">Crowd crate right now</p>
+      <p class="kicker">Room tempo</p>
+      <p class="fog" id="tempoLine">Waiting for crowd samples…</p>
+    </section>
+    <section style="margin-top:1.4rem">
+      <p class="kicker">What's playing next</p>
       <div class="playlist" id="playlist"></div>
     </section>
   </div>

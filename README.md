@@ -1,46 +1,93 @@
-# PulseDJ
+# PulseDJ — Halloween School Bus (Columbia, SC)
 
-QR check-in for live sets: guests pay a **$5 Bitcoin door**, pick at least three songs, and can stream random heart-rate vibe samples. The booth sorts the crowd crate by BPM.
+QR check-in for a **mobile DJ night on a school bus** in downtown Columbia: guests pay a **$5 Bitcoin door**, pick at least three songs, and can share random heart-rate vibe samples. The booth sorts the crowd crate by BPM.
 
-This is a recreation of the PulseDJ night that used to live on `pulsedj.southeastaerialsystems.workers.dev`. The original git remote was not on this machine. Bitcoin checkout follows the same unique-satoshi matching as [Scope Link / ATN X-Sight](https://github.com/SEAS2025/atn-xsight-scope): one native SegWit address, exact amount, one confirmation, no account.
+Forked from the PulseDJ zip (previously on `pulsedj.southeastaerialsystems.workers.dev`). BTC checkout uses unique-satoshi matching like [Scope Link / ATN X-Sight](https://github.com/SEAS2025/atn-xsight-scope): one native SegWit address, exact amount, one confirmation, no account.
 
-## Run
+## Default night
+
+| Field | Value |
+|--------|--------|
+| Event | Halloween School Bus — Downtown Columbia |
+| Venue | Mobile DJ · School bus · Downtown Columbia, SC |
+| Window | Fri **Oct 31, 2026** · **8 PM–2 AM Eastern** (editable on create) |
+
+Config lives in `lib/night-defaults.js` (keep `public/js/night-defaults.js` in sync).
+
+## Run locally
 
 ```bash
-cd ~/Projects/pulsedj
-cp .env.example .env   # set BTC_RECEIVE_ADDRESS to your bc1… wallet
+cp env.example .env       # set BTC_RECEIVE_ADDRESS=bc1…
 npm install
 PULSEDJ_DEV=1 npm start
 ```
 
 Open [http://127.0.0.1:4748](http://127.0.0.1:4748).
 
-`PULSEDJ_DEV=1` shows **Mark paid (local dev)** on the join gate so you can walk the door without broadcasting a transaction. Leave it off in production.
+`PULSEDJ_DEV=1` enables **Mark paid (local dev)** on the join gate so you can test without broadcasting BTC. **Turn it off** at the real bus door.
+
+## Host checklist (party night)
+
+1. **Create event** on `/` — save **host key**, **booth URL**, and **join URL**.
+2. Print or display a **QR** for `/join/:id` at the bus door (use `/api/qr?text=` with the full join URL if needed).
+3. Open **DJ booth** on the laptop: `/booth/:id?key=…` — connect **Spotify Premium**, reorder the crate (↑↓), **▶** play rows, **Next track**.
+4. Set `SITE_URL` in `.env` to your public URL so QR links work off-LAN (see deploy below).
+5. Confirm **`BTC_RECEIVE_ADDRESS`** is the wallet you monitor for door pay.
 
 ## Guest flow
 
-1. Host creates a night on `/` → booth URL + join QR.
-2. Guest opens `/join/:id` and pays **exactly** the invoice (unique sats ≈ $5).
-3. After 1 on-chain confirmation (or the local unlock), they alias, pick 3+ tracks, and consent.
-4. `/floor/:id` samples heart rate on a random 45–180s cadence.
-5. `/booth/:id` shows crate by BPM, check-ins, and room pulse.
+1. Scan join QR → pay **exact** invoice sats (~$5).
+2. After 1 confirmation (or dev unlock) → alias, **3+ songs**, consents.
+3. `/floor/:id` — optional heart-rate samples (45–180s cadence).
+4. Booth sees crate sorted by BPM + room pulse.
 
-## Pay the exact amount
+## Built-in crate
 
-Each invoice adds a unique satoshi suffix so mempool.space can match payments to tickets automatically. Wrong amount does not unlock the door. Save the access key — there is no email recovery.
+`lib/catalog.js` seeds **dance + Halloween** tracks (Oct 2026 chart-informed) so search works offline; iTunes fills gaps when online.
 
-Set `BTC_RECEIVE_ADDRESS` to the same kind of `bc1` address you use on the ATN store.
+## Deploy (decision needed)
+
+This app is **Node + Express + JSON file storage** (`data/store.json`). Options:
+
+| Target | Notes |
+|--------|--------|
+| **VPS / Railway / Fly / Render** | Straightforward: `npm start`, persistent disk for `data/`, set `PORT`, `SITE_URL`, `BTC_RECEIVE_ADDRESS`. |
+| **Cloudflare Workers** | Previous hostname was `*.workers.dev`; this codebase expects Node unless you add a Worker adapter or proxy to a Node host. |
+| **Same machine as DJ** | Run on booth laptop; join URL is LAN-only unless you tunnel (ngrok, Cloudflare Tunnel). |
+
+Set in production (never commit `.env`):
+
+```env
+SITE_URL=https://pulsedj.southeastaerialsystems.workers.dev
+BTC_RECEIVE_ADDRESS=bc1…your receive address…
+PULSEDJ_DEV=0
+```
+
+Deploy with secrets:
+
+```bash
+export CLOUDFLARE_API_TOKEN=…
+export CLOUDFLARE_ACCOUNT_ID=…
+cp env.example .env   # add BTC_RECEIVE_ADDRESS
+chmod +x scripts/deploy-production.sh
+./scripts/deploy-production.sh
+```
+
+Or add `BTC_RECEIVE_ADDRESS` as a GitHub repo secret and run **Deploy PulseDJ Worker** workflow.
 
 ## API
 
 | Method | Path | Notes |
-|---|---|---|
+|--------|------|--------|
 | GET | `/api/health` | Receive address, BTC/USD, `$5` sku |
+| GET | `/api/night` | Halloween default name/venue/times |
 | POST | `/api/events` | Create night |
-| GET | `/api/events/:id` | Event, attendees, playlist, vibe |
+| GET | `/api/config` | Public `siteUrl` for booth QR |
+| GET | `/api/events/:id` | Event, attendees, playlist (opening → Synergy → crowd), vibe, tempo |
 | POST | `/api/events/:id/order` | $5 BTC invoice |
 | GET | `/api/order?id=&key=` | Poll + mempool scan |
-| POST | `/api/events/:id/checkin` | Requires a `ready` invoice |
+| POST | `/api/order/simulate` | Dev only — mark paid |
+| POST | `/api/events/:id/checkin` | Requires `ready` invoice |
 | GET | `/api/music/search?q=` | Local crate + iTunes fallback |
 | POST | `/api/events/:id/hr` | Guest BPM sample |
 

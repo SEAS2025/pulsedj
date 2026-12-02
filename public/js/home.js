@@ -1,4 +1,5 @@
 import { api } from "./common.js";
+import { NIGHT } from "./night-defaults.js";
 
 const form = document.getElementById("createForm");
 const status = document.getElementById("createStatus");
@@ -16,6 +17,8 @@ form.addEventListener("submit", async (e) => {
       body: JSON.stringify({
         name: form.name.value,
         venue: form.venue.value,
+        startsAt: NIGHT.startsAt,
+        endsAt: NIGHT.endsAt,
       }),
     });
     status.hidden = true;

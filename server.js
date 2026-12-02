@@ -2,9 +2,37 @@ import express from "express";
 import path from "node:path";
 import fs from "node:fs";
 import QRCode from "qrcode";
-import { db, save, nowSec } from "./lib/db.js";
+import { db, save, nowSec, ensureLoaded } from "./lib/db.js";
 import { newId, accessKey } from "./lib/ids.js";
 import { searchTracks, searchItunes, estimateBpm } from "./lib/catalog.js";
+import { openingPlaylist, openingTrackIdSet } from "./lib/opening.js";
+import { synergyPeakPlaylist, synergyTrackIdSet } from "./lib/synergy.js";
+import { tempoForEvent, annotateSynergyForTempo } from "./lib/tempo.js";
+import {
+  deckPublic,
+  deckQueueOrAuto,
+  ensureDeck,
+  normalizeDeckQueue,
+  defaultDeck,
+} from "./lib/deck.js";
+import {
+  annotatePlaylistEnergy,
+  arcPublic,
+  ensureEnergyState,
+  suggestNextTrack,
+  sortPlaylistByMode,
+} from "./lib/energy.js";
+import { BOOTH_STEMS, DEMO_STEM_MIX, MIXTAPE_30M } from "./lib/booth-stems.js";
+import { requireHostEvent } from "./lib/host.js";
+import {
+  spotifyConfigured,
+  redirectUri,
+  authorizeUrl,
+  exchangeCode,
+  accessTokenForEvent,
+  spotifyUriFromTrack,
+  searchTrack,
+} from "./lib/spotify.js";
 import {
   ENTRY_USD,
   CONFIRMATIONS,
@@ -19,13 +47,23 @@ import {
   expireStale,
   markReady,
 } from "./lib/btc.js";
+import { NIGHT } from "./lib/night-defaults.js";
 
-const app = express();
-const PORT = Number(process.env.PORT || 4748);
+export const app = express();
+export const PORT = Number(process.env.PORT || 4748);
 const PUBLIC = path.join(process.cwd(), "public");
 
 app.use(express.json({ limit: "200kb" }));
+app.use(async (_req, _res, next) => {
+  try {
+    await ensureLoaded();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 app.use(express.static(PUBLIC));
+app.use("/deploy", express.static(path.join(process.cwd(), "deploy")));
 
 function loadEnvFile() {
   const p = path.join(process.cwd(), ".env");
@@ -44,6 +82,13 @@ loadEnvFile();
 
 function json(res, data, status = 200) {
   res.status(status).json(data);
+}
+
+function parseEventTime(value, fallbackIso) {
+  if (value == null || value === "") return fallbackIso;
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return fallbackIso;
+  return d.toISOString();
 }
 
 function eventPublic(ev, extra = {}) {
@@ -68,19 +113,47 @@ function eventStatus(ev) {
   return "live";
 }
 
-function playlistFor(eventId) {
+function fixedCrateIdSet() {
+  return new Set([...openingTrackIdSet(), ...synergyTrackIdSet()]);
+}
+
+function crowdPlaylistFor(eventId) {
+  const reservedIds = fixedCrateIdSet();
   const votes = {};
   for (const a of Object.values(db().attendees).filter((x) => x.eventId === eventId)) {
     for (const track of a.tracks || []) {
       const key = track.id;
+      if (reservedIds.has(key)) continue;
       if (!votes[key]) {
-        votes[key] = { ...track, voteCount: 0, contributorIds: [] };
+        votes[key] = { ...track, voteCount: 0, contributorIds: [], phase: "crowd" };
       }
       votes[key].voteCount += 1;
       votes[key].contributorIds.push(a.id);
     }
   }
   return Object.values(votes).sort((a, b) => a.bpm - b.bpm || b.voteCount - a.voteCount);
+}
+
+function autoPlaylistFor(eventId) {
+  const vibe = vibeFor(eventId);
+  const tempo = tempoForEvent(vibe);
+  const synergy = annotateSynergyForTempo(synergyPeakPlaylist(), tempo);
+  return [...openingPlaylist(), ...synergy, ...crowdPlaylistFor(eventId)];
+}
+
+function rawPlaylistFor(eventId) {
+  const ev = db().events[eventId];
+  const auto = autoPlaylistFor(eventId);
+  if (!ev) return auto;
+  return deckQueueOrAuto(ev, auto);
+}
+
+function playlistFor(eventId) {
+  const ev = db().events[eventId];
+  const raw = rawPlaylistFor(eventId);
+  if (!ev) return raw;
+  ensureEnergyState(ev);
+  return annotatePlaylistEnergy(raw, ev.energyTags);
 }
 
 function vibeFor(eventId) {
@@ -147,23 +220,44 @@ app.get("/api/events", (_req, res) => {
   json(res, { events });
 });
 
+app.get("/api/night", (_req, res) => {
+  json(res, { night: NIGHT, entryUsd: ENTRY_USD });
+});
+
+app.get("/api/config", (req, res) => {
+  const siteUrl = (process.env.SITE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+  json(res, { siteUrl, dev: isDev() });
+});
+
+app.get("/api/booth/stems", (_req, res) => {
+  json(res, {
+    stems: BOOTH_STEMS,
+    engine: "web-audio",
+    masterMute: true,
+    demoMix: DEMO_STEM_MIX,
+    mixtape30m: MIXTAPE_30M,
+  });
+});
+
 app.post("/api/events", async (req, res) => {
-  const name = String(req.body?.name || "").trim().slice(0, 80);
-  const venue = String(req.body?.venue || "").trim().slice(0, 80);
+  const name = String(req.body?.name || NIGHT.name).trim().slice(0, 80);
+  const venue = String(req.body?.venue || NIGHT.venue).trim().slice(0, 80);
   if (name.length < 2) return json(res, { error: "name required" }, 400);
   const id = newId();
   const hostKey = accessKey();
   const now = new Date();
-  const ends = new Date(now.getTime() + 4 * 60 * 60 * 1000);
   const ev = {
     id,
     name,
-    venue: venue || "Floor",
+    venue: venue || NIGHT.venue,
     hostKey,
     createdAt: now.toISOString(),
-    startsAt: now.toISOString(),
-    endsAt: ends.toISOString(),
+    startsAt: parseEventTime(req.body?.startsAt, NIGHT.startsAt),
+    endsAt: parseEventTime(req.body?.endsAt, NIGHT.endsAt),
     sampleConfig: { minIntervalSec: 45, maxIntervalSec: 180, sampleSize: 3 },
+    theme: "halloween-bus",
+    deck: defaultDeck(),
+    spotify: null,
   };
   db().events[id] = ev;
   await save();
@@ -179,12 +273,276 @@ app.post("/api/events", async (req, res) => {
 app.get("/api/events/:id", (req, res) => {
   const ev = db().events[req.params.id];
   if (!ev) return json(res, { error: "event not found" }, 404);
+  const vibe = vibeFor(ev.id);
+  ensureEnergyState(ev);
+  const playlist = playlistFor(ev.id);
+  const deck = deckPublic(ev);
+  const energyArc = arcPublic(ev);
+  const suggest = suggestNextTrack(playlist, deck.cursor, ev, ev.energyTags);
   json(res, {
     event: eventPublic(ev),
     attendees: attendeesPublic(ev.id),
-    playlist: playlistFor(ev.id),
-    vibe: vibeFor(ev.id),
+    playlist,
+    vibe,
+    tempo: tempoForEvent(vibe),
+    deck,
+    spotify: { connected: Boolean(ev.spotify?.refreshToken) },
+    energyArc,
+    energySuggest: suggest,
   });
+});
+
+function handleHostErr(res, err) {
+  const status = err.status || 500;
+  json(res, { error: err.message || String(err) }, status);
+}
+
+app.get("/api/spotify/config", (req, res) => {
+  const clientId = process.env.SPOTIFY_CLIENT_ID?.trim() || "";
+  json(res, {
+    configured: spotifyConfigured(),
+    clientId: clientId || null,
+    redirectUri: redirectUri(req),
+  });
+});
+
+app.get("/api/spotify/login", (req, res) => {
+  try {
+    const eventId = String(req.query.eventId || "");
+    const ev = requireHostEvent(eventId, req);
+    if (!spotifyConfigured()) return json(res, { error: "Spotify app not configured on server." }, 503);
+    const state = Buffer.from(JSON.stringify({ eventId: ev.id, hostKey: ev.hostKey }), "utf8").toString(
+      "base64url",
+    );
+    const url = authorizeUrl({
+      clientId: process.env.SPOTIFY_CLIENT_ID.trim(),
+      redirectUri: redirectUri(req),
+      state,
+    });
+    res.redirect(url);
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+async function spotifyOAuthCallback(req, res) {
+  try {
+    const code = String(req.query.code || "");
+    const stateRaw = String(req.query.state || "");
+    if (!code) return json(res, { error: "missing code" }, 400);
+    let state;
+    try {
+      state = JSON.parse(Buffer.from(stateRaw, "base64url").toString("utf8"));
+    } catch {
+      return json(res, { error: "invalid state" }, 400);
+    }
+    const ev = db().events[state.eventId];
+    if (!ev || ev.hostKey !== state.hostKey) return json(res, { error: "invalid session" }, 403);
+    const redir = redirectUri(req);
+    const tokens = await exchangeCode(code, redir);
+    ev.spotify = {
+      refreshToken: tokens.refresh_token,
+      accessToken: tokens.access_token,
+      expiresAt: Date.now() + (tokens.expires_in || 3600) * 1000,
+      scope: tokens.scope,
+      connectedAt: new Date().toISOString(),
+    };
+    await save();
+    const origin = (process.env.SITE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+    res.redirect(`${origin}/booth/${ev.id}?key=${encodeURIComponent(ev.hostKey)}&spotify=connected`);
+  } catch (err) {
+    json(res, { error: err.message || String(err) }, 500);
+  }
+}
+
+app.get("/api/spotify/callback", spotifyOAuthCallback);
+app.get("/api/auth/spotify/callback", spotifyOAuthCallback);
+
+app.get("/api/spotify/session", async (req, res) => {
+  try {
+    const eventId = String(req.query.eventId || "");
+    const ev = requireHostEvent(eventId, req);
+    if (!ev.spotify?.refreshToken) return json(res, { connected: false }, 200);
+    const accessToken = await accessTokenForEvent(ev);
+    await save();
+    json(res, { connected: true, accessToken, expiresAt: ev.spotify.expiresAt });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.get("/api/spotify/resolve", async (req, res) => {
+  try {
+    const eventId = String(req.query.eventId || "");
+    const ev = requireHostEvent(eventId, req);
+    const q = String(req.query.q || "").trim();
+    if (q.length < 2) return json(res, { error: "q required" }, 400);
+    const accessToken = await accessTokenForEvent(ev);
+    if (!accessToken) return json(res, { error: "Connect Spotify first" }, 401);
+    const track = await searchTrack(accessToken, q);
+    await save();
+    if (!track) return json(res, { error: "no match" }, 404);
+    json(res, { track });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.post("/api/events/:id/deck", async (req, res) => {
+  try {
+    const ev = requireHostEvent(req.params.id, req);
+    const body = req.body || {};
+    const deck = ensureDeck(ev);
+    if (body.resetAuto) {
+      deck.queue = null;
+      deck.cursor = 0;
+    } else {
+      if (body.queue != null) {
+        deck.queue = normalizeDeckQueue(body.queue);
+      }
+      if (Number.isFinite(body.cursor)) {
+        deck.cursor = Math.max(0, Math.min(Number(body.cursor), (deck.queue?.length || 999) - 1));
+      }
+    }
+    deck.updatedAt = new Date().toISOString();
+    await save();
+    json(res, { deck: deckPublic(ev), playlist: playlistFor(ev.id) });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.post("/api/events/:id/deck/import-auto", async (req, res) => {
+  try {
+    const ev = requireHostEvent(req.params.id, req);
+    const deck = ensureDeck(ev);
+    deck.queue = autoPlaylistFor(ev.id);
+    deck.cursor = 0;
+    deck.updatedAt = new Date().toISOString();
+    await save();
+    json(res, { deck: deckPublic(ev), playlist: playlistFor(ev.id) });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.post("/api/events/:id/deck/move", async (req, res) => {
+  try {
+    const ev = requireHostEvent(req.params.id, req);
+    const deck = ensureDeck(ev);
+    let list = deck.queue?.length ? [...deck.queue] : [...autoPlaylistFor(ev.id)];
+    const from = Number(req.body?.from);
+    const to = Number(req.body?.to);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || from >= list.length) {
+      return json(res, { error: "invalid from/to" }, 400);
+    }
+    const [item] = list.splice(from, 1);
+    list.splice(Math.max(0, Math.min(to, list.length)), 0, item);
+    deck.queue = list;
+    deck.cursor = Math.max(0, Math.min(deck.cursor || 0, list.length - 1));
+    deck.updatedAt = new Date().toISOString();
+    await save();
+    json(res, { deck: deckPublic(ev), playlist: playlistFor(ev.id) });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.post("/api/events/:id/energy/tag", async (req, res) => {
+  try {
+    const ev = requireHostEvent(req.params.id, req);
+    ensureEnergyState(ev);
+    const trackId = String(req.body?.trackId || "").trim();
+    const level = req.body?.level;
+    if (!trackId) return json(res, { error: "trackId required" }, 400);
+    if (level == null || level === "") {
+      delete ev.energyTags[trackId];
+    } else if (!["low", "mid", "high"].includes(level)) {
+      return json(res, { error: "level must be low, mid, high, or null" }, 400);
+    } else {
+      ev.energyTags[trackId] = level;
+    }
+    await save();
+    const playlist = playlistFor(ev.id);
+    const deck = deckPublic(ev);
+    json(res, {
+      energyTags: ev.energyTags,
+      playlist,
+      energyArc: arcPublic(ev),
+      energySuggest: suggestNextTrack(playlist, deck.cursor, ev, ev.energyTags),
+    });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.post("/api/events/:id/energy/organize", async (req, res) => {
+  try {
+    const ev = requireHostEvent(req.params.id, req);
+    ensureEnergyState(ev);
+    const mode = String(req.body?.mode || "build");
+    if (!["build", "low", "mid", "high"].includes(mode)) {
+      return json(res, { error: "invalid mode" }, 400);
+    }
+    const deck = ensureDeck(ev);
+    let list = deck.queue?.length ? [...deck.queue] : [...rawPlaylistFor(ev.id)];
+    const cursor = deck.cursor || 0;
+    const head = list.slice(0, cursor + 1);
+    const tail = sortPlaylistByMode(list.slice(cursor + 1), mode, ev.energyTags);
+    list = [...head, ...tail];
+    deck.queue = normalizeDeckQueue(list);
+    deck.updatedAt = new Date().toISOString();
+    await save();
+    const playlist = playlistFor(ev.id);
+    json(res, {
+      deck: deckPublic(ev),
+      playlist,
+      energyArc: arcPublic(ev),
+      energySuggest: suggestNextTrack(playlist, deck.cursor, ev, ev.energyTags),
+      organized: mode,
+    });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.post("/api/events/:id/deck/play-index", async (req, res) => {
+  try {
+    const ev = requireHostEvent(req.params.id, req);
+    const deck = ensureDeck(ev);
+    const index = Number(req.body?.index);
+    const list = playlistFor(ev.id);
+    if (!Number.isFinite(index) || index < 0 || index >= list.length) {
+      return json(res, { error: "invalid index" }, 400);
+    }
+    if (!deck.queue?.length) deck.queue = list;
+    deck.cursor = index;
+    deck.updatedAt = new Date().toISOString();
+    await save();
+    const track = list[index];
+    const uri = spotifyUriFromTrack(track);
+    json(res, { deck: deckPublic(ev), track, spotifyUri: uri });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
+});
+
+app.post("/api/events/:id/deck/skip", async (req, res) => {
+  try {
+    const ev = requireHostEvent(req.params.id, req);
+    const deck = ensureDeck(ev);
+    const list = playlistFor(ev.id);
+    if (!list.length) return json(res, { error: "empty queue" }, 400);
+    if (!deck.queue?.length) deck.queue = list;
+    const delta = Number(req.body?.delta) || 1;
+    deck.cursor = Math.max(0, Math.min((deck.cursor || 0) + delta, list.length - 1));
+    deck.updatedAt = new Date().toISOString();
+    await save();
+    const track = list[deck.cursor];
+    json(res, { deck: deckPublic(ev), track, spotifyUri: spotifyUriFromTrack(track) });
+  } catch (err) {
+    handleHostErr(res, err);
+  }
 });
 
 app.post("/api/events/:id/order", async (req, res) => {
@@ -318,15 +676,18 @@ app.post("/api/events/:id/hr", async (req, res) => {
   if (!guest.consents?.heartRate) return json(res, { error: "no HR consent" }, 403);
   const bpm = Number(req.body?.bpm);
   if (!Number.isFinite(bpm) || bpm < 30 || bpm > 220) return json(res, { error: "bpm out of range" }, 400);
+  const source = String(req.body?.source || "manual").slice(0, 24);
   db().samples.push({
     eventId: ev.id,
     guestId,
     bpm: Math.round(bpm),
+    source,
     at: new Date().toISOString(),
   });
   if (db().samples.length > 2000) db().samples.splice(0, db().samples.length - 2000);
   await save();
-  json(res, { ok: true, vibe: vibeFor(ev.id) });
+  const vibe = vibeFor(ev.id);
+  json(res, { ok: true, vibe, tempo: tempoForEvent(vibe) });
 });
 
 app.get("/api/music/search", async (req, res) => {
@@ -375,6 +736,8 @@ app.get("/join/:id", (_req, res) => sendPage(res, "join.html"));
 app.get("/booth/:id", (_req, res) => sendPage(res, "booth.html"));
 app.get("/floor/:id", (_req, res) => sendPage(res, "floor.html"));
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`PulseDJ http://127.0.0.1:${PORT}  entry $${ENTRY_USD} BTC  dev=${isDev()}`);
-});
+if (process.env.PULSEDJ_WORKER !== "1") {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`PulseDJ (${NIGHT.name}) http://127.0.0.1:${PORT}  entry $${ENTRY_USD} BTC  dev=${isDev()}`);
+  });
+}
