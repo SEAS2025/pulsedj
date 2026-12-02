@@ -3,30 +3,195 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PulseDJ — Booth</title>
+  <title>PulseDJ — DJ Booth</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/dj-mixer.css">
+  <link rel="stylesheet" href="/css/energy-arc.css">
+  <link rel="stylesheet" href="/css/stem-mixer.css">
+  <style>
+    .deck-now { outline: 2px solid var(--accent, #ff7518); border-radius: 8px; }
+    .deck-actions { display: flex; flex-direction: column; gap: 0.2rem; align-items: flex-end; }
+    .deck-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1rem; }
+    #nowPlaying { font-size: 0.9rem; margin-top: 0.5rem; color: var(--fog, #9a8a94); }
+  </style>
 </head>
-<body>
+<body class="theme-halloween">
   <div class="wrap">
     <header class="nav">
       <a class="brand" href="/">PulseDJ</a>
       <span class="kicker" id="statusLine">Booth</span>
     </header>
     <section class="hero" style="padding-top:0.5rem">
-      <p class="kicker">DJ booth</p>
+      <p class="kicker">DJ terminal</p>
       <h1 id="eventName">Loading…</h1>
       <p class="fog" id="eventVenue"></p>
     </section>
+
+    <section class="energy-arc-panel" aria-label="Energy arc builder">
+      <p class="kicker">Energy arc · build to midnight</p>
+      <div class="arc-meter" aria-hidden="true"><div class="arc-meter-fill" id="arcMeterFill" style="width:0%"></div></div>
+      <p class="arc-meta" id="arcMeta">Target energy for right now —</p>
+      <div class="energy-tools">
+        <button type="button" class="btn btn-sm btn-ghost btn-energy-sort" data-sort="build">Build ↑</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-energy-sort" data-sort="low">Low first</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-energy-sort" data-sort="mid">Mid stack</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-energy-sort" data-sort="high">High first</button>
+        <button type="button" class="btn-suggest-next" id="btnSuggestNext">Suggest next track for the build</button>
+      </div>
+      <div class="suggest-card" id="suggestCard">Loading suggestion…</div>
+    </section>
+
+    <section class="stem-panel" aria-label="Aviation and lo-fi stem layers">
+      <p class="kicker">Stem layers · Web Audio (not Spotify)</p>
+      <div class="stem-panel-head">
+        <button type="button" class="stem-master-btn" id="stemMasterMute" aria-pressed="false">Mute all stems</button>
+        <button type="button" class="btn btn-sm stem-start-btn" id="stemStartLayers">Start stem layers</button>
+      </div>
+      <div class="stem-grid">
+        <div class="stem-channel">
+          <span class="stem-channel-label">Jet engine</span>
+          <input class="stem-vol" type="range" id="stemVol-jet-engine" min="0" max="1" step="0.01" value="0.35" aria-label="Jet engine volume">
+          <div class="stem-eq-row">
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-jet-engine-low" min="0" max="1" step="0.01" value="0.5"><span>L</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-jet-engine-mid" min="0" max="1" step="0.01" value="0.5"><span>M</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-jet-engine-high" min="0" max="1" step="0.01" value="0.5"><span>H</span></div>
+          </div>
+        </div>
+        <div class="stem-channel">
+          <span class="stem-channel-label">Radio chatter</span>
+          <input class="stem-vol" type="range" id="stemVol-radio-chatter" min="0" max="1" step="0.01" value="0.45" aria-label="Radio chatter volume">
+          <div class="stem-eq-row">
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-radio-chatter-low" min="0" max="1" step="0.01" value="0.5"><span>L</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-radio-chatter-mid" min="0" max="1" step="0.01" value="0.5"><span>M</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-radio-chatter-high" min="0" max="1" step="0.01" value="0.5"><span>H</span></div>
+          </div>
+        </div>
+        <div class="stem-channel">
+          <span class="stem-channel-label">Cabin noise</span>
+          <input class="stem-vol" type="range" id="stemVol-cabin-noise" min="0" max="1" step="0.01" value="0.4" aria-label="Cabin noise volume">
+          <div class="stem-eq-row">
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-cabin-noise-low" min="0" max="1" step="0.01" value="0.5"><span>L</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-cabin-noise-mid" min="0" max="1" step="0.01" value="0.5"><span>M</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-cabin-noise-high" min="0" max="1" step="0.01" value="0.5"><span>H</span></div>
+          </div>
+        </div>
+        <div class="stem-channel">
+          <span class="stem-channel-label">Lo-fi beat</span>
+          <input class="stem-vol" type="range" id="stemVol-lofi-beat" min="0" max="1" step="0.01" value="0.55" aria-label="Lo-fi beat volume">
+          <div class="stem-eq-row">
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-lofi-beat-low" min="0" max="1" step="0.01" value="0.5"><span>L</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-lofi-beat-mid" min="0" max="1" step="0.01" value="0.5"><span>M</span></div>
+            <div class="stem-eq-wrap"><input class="stem-eq" type="range" id="stemEq-lofi-beat-high" min="0" max="1" step="0.01" value="0.5"><span>H</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="stem-hint">Tap <strong>Start stem layers</strong> once (browser audio unlock). <strong>Mute all stems</strong> cuts every layer instantly; per-stem faders still control mix when unmuted. Spotify decks A/B play separately above.</p>
+      <div class="demo-mix-bar">
+        <p class="kicker" style="margin:0.75rem 0 0.35rem">30‑min mixtape · Synergy cardio finish</p>
+        <p class="fog" style="font-size:0.8rem;margin:0 0 0.5rem">Original stems only. Builds to ~98 BPM Synergy, then final ~2 min hits ~118 BPM Drunk Love lift.</p>
+        <div class="demo-mix-actions">
+          <button type="button" class="btn btn-sm" id="btnPlayMixtape">▶ Play 30‑min mix</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnStopMixtape">Stop</button>
+          <a class="btn btn-sm btn-ghost" href="/audio/mixes/ceokny9-stem-mixtape-30m.mp3" download="pulsedj-ceokny9-mixtape-30m.mp3">Download MP3</a>
+        </div>
+        <p class="fog" id="mixtapeStatus" style="font-size:0.8rem;margin-top:0.45rem">—</p>
+        <audio id="mixtapeAudio" preload="none" src="/audio/mixes/ceokny9-stem-mixtape-30m.mp3"></audio>
+        <p class="kicker" style="margin:1rem 0 0.35rem">2‑min stem demo</p>
+        <div class="demo-mix-actions">
+          <button type="button" class="btn btn-sm btn-ghost" id="btnPlayDemoMix">▶ Play 2‑min demo</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnStopDemoMix">Stop demo</button>
+          <a class="btn btn-sm btn-ghost" href="/audio/mixes/ceokny9-stem-demo-mix.wav" download="pulsedj-ceokny9-stem-demo.wav">Demo WAV</a>
+        </div>
+        <p class="fog" id="demoMixStatus" style="font-size:0.8rem;margin-top:0.45rem">—</p>
+        <audio id="demoMixAudio" preload="metadata" src="/audio/mixes/ceokny9-stem-demo-mix.wav"></audio>
+      </div>
+    </section>
+
+    <section class="dj-mixer" aria-label="Virtual DJ mixer">
+      <p class="mixer-title">Virtual mixer · touch decks</p>
+      <div class="mixer-layout">
+        <div class="vd-deck" data-deck="a">
+          <span class="vd-deck-label">DECK A</span>
+          <div class="vd-track"><strong id="trackTitleA">— load a track —</strong><span id="trackMetaA">Load from crate below</span></div>
+          <div class="jog-wrap">
+            <div class="jog-platter" id="jogPlatterA"></div>
+            <div class="jog-center"></div>
+          </div>
+          <div class="vd-transport">
+            <button type="button" class="vd-btn-cue" id="cueA">CUE</button>
+            <button type="button" class="vd-btn-play" id="playA">▶ PLAY</button>
+          </div>
+          <div class="vd-controls-row">
+            <div class="vd-fader-wrap">
+              <input class="vd-fader" type="range" id="volA" min="0" max="1" step="0.01" value="0.85" aria-label="Deck A volume">
+              <label>Vol A</label>
+            </div>
+            <div class="vd-eq">
+              <div class="vd-knob-wrap"><input class="vd-knob" type="range" id="eqALOW" min="0" max="1" step="0.01" value="0.5" aria-label="Deck A low"><span>Low</span></div>
+              <div class="vd-knob-wrap"><input class="vd-knob" type="range" id="eqAMID" min="0" max="1" step="0.01" value="0.5" aria-label="Deck A mid"><span>Mid</span></div>
+              <div class="vd-knob-wrap"><input class="vd-knob" type="range" id="eqAHIGH" min="0" max="1" step="0.01" value="0.5" aria-label="Deck A high"><span>Hi</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mixer-center">
+          <div class="xfader-wrap">
+            <label>CROSSFADER</label>
+            <input class="xfader" type="range" id="mixerXfader" min="0" max="1" step="0.01" value="0.5" aria-label="Crossfader A to B">
+          </div>
+          <div class="master-wrap">
+            <label>MASTER</label>
+            <input class="master-fader" type="range" id="mixerMaster" min="0" max="1" step="0.01" value="0.85" aria-label="Master volume">
+          </div>
+          <button type="button" class="btn btn-sm" id="mixerPause">Pause / resume</button>
+        </div>
+
+        <div class="vd-deck" data-deck="b">
+          <span class="vd-deck-label">DECK B</span>
+          <div class="vd-track"><strong id="trackTitleB">— load a track —</strong><span id="trackMetaB">Load from crate below</span></div>
+          <div class="jog-wrap">
+            <div class="jog-platter" id="jogPlatterB"></div>
+            <div class="jog-center"></div>
+          </div>
+          <div class="vd-transport">
+            <button type="button" class="vd-btn-cue" id="cueB">CUE</button>
+            <button type="button" class="vd-btn-play" id="playB">▶ PLAY</button>
+          </div>
+          <div class="vd-controls-row">
+            <div class="vd-fader-wrap">
+              <input class="vd-fader" type="range" id="volB" min="0" max="1" step="0.01" value="0.85" aria-label="Deck B volume">
+              <label>Vol B</label>
+            </div>
+            <div class="vd-eq">
+              <div class="vd-knob-wrap"><input class="vd-knob" type="range" id="eqBLOW" min="0" max="1" step="0.01" value="0.5" aria-label="Deck B low"><span>Low</span></div>
+              <div class="vd-knob-wrap"><input class="vd-knob" type="range" id="eqBMID" min="0" max="1" step="0.01" value="0.5" aria-label="Deck B mid"><span>Mid</span></div>
+              <div class="vd-knob-wrap"><input class="vd-knob" type="range" id="eqBHIGH" min="0" max="1" step="0.01" value="0.5" aria-label="Deck B high"><span>Hi</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="mixer-hint">Spotify plays one stream in this tab — use crossfader to switch decks. EQ knobs are on-screen trim (visual). Connect Spotify Premium first, then Load A/B on crate rows.</p>
+    </section>
+
     <div class="layout-2">
       <aside>
         <article class="card">
+          <p class="kicker">Spotify playback</p>
+          <p class="fog" id="spotifyStatus">Requires Spotify Premium in this browser.</p>
+          <div class="deck-toolbar">
+            <button class="btn btn-sm" type="button" id="btnSpotifyConnect">Connect Spotify</button>
+            <button class="btn btn-sm btn-ghost" type="button" id="btnPlayQueue">Play queue</button>
+            <button class="btn btn-sm btn-ghost" type="button" id="btnSkip">Next track</button>
+          </div>
+          <p id="nowPlaying">—</p>
+        </article>
+        <article class="card" style="margin-top:1rem">
           <p class="kicker">Guest QR · $5 door</p>
           <div class="qr" id="joinQr"></div>
-          <p class="fog" style="font-size:0.8rem">Guests pay $5 BTC then pick 3 songs.</p>
           <p style="margin-top:0.6rem"><code id="joinUrl"></code></p>
         </article>
         <article class="card" style="margin-top:1rem">
@@ -40,11 +205,15 @@
         </article>
       </aside>
       <section>
-        <p class="kicker">Crowd crate · sorted by BPM</p>
+        <p class="kicker">DJ crate · reorder &amp; load decks</p>
+        <div class="deck-toolbar">
+          <button class="btn btn-sm btn-ghost" type="button" id="btnImportAuto">Lock crate for editing</button>
+          <button class="btn btn-sm btn-ghost" type="button" id="btnResetAuto">Follow live crowd crate</button>
+        </div>
         <div class="playlist" id="playlist"></div>
       </section>
     </div>
-    <footer>PulseDJ booth · not a medical device · HR is a vibe meter only.</footer>
+    <footer>PulseDJ booth · Spotify Premium · virtual mixer</footer>
   </div>
   <script type="module" src="/js/booth.js"></script>
 </body>

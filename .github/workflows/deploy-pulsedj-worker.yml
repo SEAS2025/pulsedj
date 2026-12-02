@@ -1,0 +1,71 @@
+name: Deploy PulseDJ Worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Require Cloudflare secrets
+        run: |
+          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] || [ -z "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ]; then
+            echo "::error::Add repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (Workers + KV). Optional: BTC_RECEIVE_ADDRESS for door pay."
+            exit 1
+          fi
+      - name: Ensure KV namespace (optional; needs Workers KV Storage Edit)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if grep -q 'binding = "PULSEDJ_STORE"' wrangler.toml && ! grep -q 'YOUR_KV_NAMESPACE_ID' wrangler.toml; then
+            echo "KV binding already configured in wrangler.toml"
+            exit 0
+          fi
+          if ! npx wrangler kv namespace list >/tmp/kv-list.json 2>/tmp/kv-list.err; then
+            echo "::warning::KV list failed — deploy continues with ephemeral store. Add Workers KV Storage Edit to token or set namespace id in wrangler.toml."
+            cat /tmp/kv-list.err
+            exit 0
+          fi
+          ID=$(node -e "const j=require('/tmp/kv-list.json');const n=j.find(x=>x.title==='PULSEDJ_STORE');console.log(n?n.id:'');")
+          if [ -z "$ID" ]; then
+            ID=$(npx wrangler kv namespace create PULSEDJ_STORE | sed -n 's/.*id = "\([^"]*\)".*/\1/p')
+          fi
+          if [ -n "$ID" ]; then
+            sed -i "s/id = \"YOUR_KV_NAMESPACE_ID\"/id = \"$ID\"/" wrangler.toml
+            sed -i 's/^# \[\[kv_namespaces\]\]/[[kv_namespaces]]/' wrangler.toml
+            sed -i 's/^# binding = "PULSEDJ_STORE"/binding = "PULSEDJ_STORE"/' wrangler.toml
+            sed -i 's/^# id = /id = /' wrangler.toml
+            echo "Configured KV namespace $ID"
+          fi
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: Set Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "${{ secrets.BTC_RECEIVE_ADDRESS }}" ]; then
+            echo "${{ secrets.BTC_RECEIVE_ADDRESS }}" | npx wrangler secret put BTC_RECEIVE_ADDRESS
+          fi
+          if [ -n "${{ secrets.SPOTIFY_CLIENT_ID }}" ]; then
+            echo "${{ secrets.SPOTIFY_CLIENT_ID }}" | npx wrangler secret put SPOTIFY_CLIENT_ID
+          fi
+          if [ -n "${{ secrets.SPOTIFY_CLIENT_SECRET }}" ]; then
+            echo "${{ secrets.SPOTIFY_CLIENT_SECRET }}" | npx wrangler secret put SPOTIFY_CLIENT_SECRET
+          fi

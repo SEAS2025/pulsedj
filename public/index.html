@@ -3,69 +3,69 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PulseDJ — crowd crate, $5 BTC door</title>
-  <meta name="description" content="QR check-in, crowd playlist by BPM, heart-rate vibe sampling. $5 Bitcoin entry.">
+  <title>PulseDJ — Halloween School Bus · Columbia</title>
+  <meta name="description" content="Halloween DJ night on a school bus in downtown Columbia. QR check-in, $5 Bitcoin door, crowd playlist by BPM.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
+<body class="theme-halloween">
   <div class="wrap">
     <header class="nav">
       <a class="brand" href="/">PulseDJ</a>
-      <a class="btn btn-sm" href="#open">Open a night · $5 BTC</a>
+      <a class="btn btn-sm" href="#open">Open the bus · $5 BTC</a>
     </header>
 
     <section class="hero">
-      <p class="kicker">Live DJ copilot · door fee in Bitcoin</p>
-      <h1>The floor picks the crate.<br>You keep the booth.</h1>
-      <p class="lead">Guests scan a QR, pay <strong>$5 in BTC</strong>, drop three songs, and optionally stream watch heart-rate. PulseDJ ranks the night by BPM so you always know what the room already wants.</p>
+      <p class="kicker">Halloween · downtown Columbia · mobile DJ bus</p>
+      <h1>The bus picks the vibe.<br>You run the booth.</h1>
+      <p class="lead">Guests scan a QR at the door, pay <strong>$5 in BTC</strong>, drop three songs, and optionally share watch heart-rate samples. PulseDJ ranks requests by BPM so the crate matches the room on a tight school-bus floor.</p>
       <div class="cta-row">
-        <a class="btn" href="#open">Create event</a>
-        <a class="btn btn-ghost" href="#how">How the door works</a>
+        <a class="btn" href="#open">Create Halloween night</a>
+        <a class="btn btn-ghost" href="#how">Door &amp; crate</a>
       </div>
-      <p class="fine">Same checkout as Scope Link: unique satoshi amount, one on-chain confirmation, no account, no email. Save the order key.</p>
+      <p class="fine">Same checkout as Scope Link: unique satoshi amount, one on-chain confirmation, no account. Save the order key — no email recovery.</p>
     </section>
 
     <section class="stats" aria-label="What you get">
       <div><b>$5</b><span class="fog">BTC door / guest</span></div>
-      <div><b>3</b><span class="fog">songs to check in</span></div>
-      <div><b>BPM</b><span class="fog">crowd crate sort</span></div>
-      <div><b>HR</b><span class="fog">random vibe samples</span></div>
+      <div><b>3</b><span class="fog">songs to board</span></div>
+      <div><b>BPM</b><span class="fog">bus crate sort</span></div>
+      <div><b>HR</b><span class="fog">crowd pulse meter</span></div>
     </section>
 
     <section class="grid-3" id="how">
       <article class="card">
         <p class="kicker">01 · Pay</p>
         <h3>$5 exact sats</h3>
-        <p class="fog">Invoice uses a unique satoshi amount to one native SegWit address. After one confirmation the gate opens automatically.</p>
+        <p class="fog">Invoice uses a unique satoshi amount to one native SegWit address. After one confirmation the gate opens — good for a single QR at the bus door.</p>
       </article>
       <article class="card">
         <p class="kicker">02 · Pick</p>
         <h3>Three tracks</h3>
-        <p class="fog">Search the crate or type Artist — Song. Votes stack. The booth playlist is the room, sorted slow to fast.</p>
+        <p class="fog">Search the crate or type Artist — Song. Votes stack. The booth playlist is the bus, sorted slow to fast.</p>
       </article>
       <article class="card">
         <p class="kicker">03 · Pulse</p>
         <h3>Heart-rate vibe</h3>
-        <p class="fog">Consenting watches get sampled on a random 45–180s cadence. The booth shows a live room BPM — not a medical reading.</p>
+        <p class="fog">Consenting watches get sampled on a random 45–180s cadence. Booth shows live room BPM — not a medical reading.</p>
       </article>
     </section>
 
     <section id="open" style="margin: 3rem 0 1rem;">
-      <p class="kicker">Host</p>
-      <h2>Open tonight</h2>
-      <p class="fog">You get a booth URL and a join QR. Guests pay the door in Bitcoin before they can check in.</p>
+      <p class="kicker">Host · you + your co-DJ</p>
+      <h2>Open Halloween night</h2>
+      <p class="fog">Defaults target <strong>Fri Oct 31, 2026</strong> · 8 PM–2 AM Eastern · downtown Columbia school-bus setup. You get a booth URL and a join QR for the door.</p>
       <form class="form" id="createForm" style="max-width: 28rem;">
         <label>
           <span class="kicker">Event name</span>
-          <input class="field" name="name" required minlength="2" placeholder="Crowd Open" value="Crowd Open">
+          <input class="field" name="name" required minlength="2" placeholder="Halloween School Bus — Downtown Columbia" value="Halloween School Bus — Downtown Columbia">
         </label>
         <label>
           <span class="kicker">Venue</span>
-          <input class="field" name="venue" placeholder="Floor" value="Floor">
+          <input class="field" name="venue" placeholder="Mobile DJ · School bus · Downtown Columbia, SC" value="Mobile DJ · School bus · Downtown Columbia, SC">
         </label>
         <button class="btn" type="submit">Create event</button>
         <p class="status" id="createStatus" hidden></p>
@@ -74,7 +74,7 @@
         <p class="kicker">Booth is live</p>
         <h3 id="createdName"></h3>
         <p class="fog" id="createdVenue"></p>
-        <p style="margin-top:0.8rem"><span class="kicker">Join link</span><br><code id="joinUrl"></code></p>
+        <p style="margin-top:0.8rem"><span class="kicker">Join link (print QR for bus door)</span><br><code id="joinUrl"></code></p>
         <p style="margin-top:0.5rem"><span class="kicker">Host key — save this</span><br><code id="hostKey"></code></p>
         <div class="cta-row">
           <a class="btn" id="boothLink">Open booth</a>
@@ -90,7 +90,7 @@
     </section>
 
     <footer>
-      PulseDJ · $5 Bitcoin entry · not a medical device · payments are BTC only · one confirmation unlocks the floor.
+      PulseDJ · Halloween school bus · Columbia SC · $5 Bitcoin entry · not a medical device · one confirmation unlocks the floor.
     </footer>
   </div>
   <script type="module" src="/js/home.js"></script>

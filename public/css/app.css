@@ -12,6 +12,22 @@
   --mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+.theme-halloween {
+  --lime: #ff7518;
+  --cyan: #c77dff;
+  --coral: #ff4d6d;
+  --ink: #0a0508;
+  --ink-2: #160a12;
+  --line: #3d2438;
+}
+
+body.theme-halloween {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 117, 24, 0.18), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 50%, rgba(199, 125, 255, 0.12), transparent),
+    var(--ink);
+}
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body { min-height: 100%; }

@@ -6,7 +6,13 @@
   "description": "QR check-in, crowd playlist by BPM, heart-rate vibe sampling, $5 Bitcoin entry.",
   "scripts": {
     "start": "node server.js",
-    "dev": "PULSEDJ_DEV=1 node --watch server.js"
+    "dev": "PULSEDJ_DEV=1 node --watch server.js",
+    "assets:party": "node scripts/generate-party-assets.mjs",
+    "deploy": "wrangler deploy",
+    "postinstall": "node scripts/patch-iconv-for-workers.mjs"
+  },
+  "overrides": {
+    "iconv-lite": "0.4.24"
   },
   "engines": {
     "node": ">=20"
@@ -14,5 +20,8 @@
   "dependencies": {
     "express": "^4.21.2",
     "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.154.0"
   }
 }
