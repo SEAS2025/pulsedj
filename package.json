@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "PULSEDJ_DEV=1 node --watch server.js",
+    "test": "node --test lib/*.test.js",
     "assets:party": "node scripts/generate-party-assets.mjs",
     "deploy": "wrangler deploy",
     "postinstall": "node scripts/patch-iconv-for-workers.mjs"

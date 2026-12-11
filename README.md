@@ -36,9 +36,9 @@ Open [http://127.0.0.1:4748](http://127.0.0.1:4748).
 
 ## Guest flow
 
-1. Scan join QR → pay **exact** invoice sats (~$5).
-2. After 1 confirmation (or dev unlock) → alias, **3+ songs**, consents.
-3. `/floor/:id` — optional heart-rate samples (45–180s cadence).
+1. Scan join QR → pay **exact** invoice sats (~$5), or redeem a free cover with your PulseDJ code.
+2. After 1 confirmation, a cover, or dev unlock → alias, **3+ songs**, optional friend’s invite code, consents.
+3. `/floor/:id` — copy your invite code/link (each successful join credits you a free $5 door) and optional heart-rate samples.
 4. Booth sees crate sorted by BPM + room pulse.
 
 ## Built-in crate
@@ -84,11 +84,16 @@ Or add `BTC_RECEIVE_ADDRESS` as a GitHub repo secret and run **Deploy PulseDJ Wo
 | POST | `/api/events` | Create night |
 | GET | `/api/config` | Public `siteUrl` for booth QR |
 | GET | `/api/events/:id` | Event, attendees, playlist (opening → Synergy → crowd), vibe, tempo |
-| POST | `/api/events/:id/order` | $5 BTC invoice |
+| POST | `/api/events/:id/order` | $5 BTC invoice, or `{ "coverCode": "ABC123" }` to redeem a free cover |
 | GET | `/api/order?id=&key=` | Poll + mempool scan |
 | POST | `/api/order/simulate` | Dev only — mark paid |
-| POST | `/api/events/:id/checkin` | Requires `ready` invoice |
+| POST | `/api/events/:id/checkin` | Requires `ready` invoice. Optional `referralCode` records the inviter and grants them a cover. |
+| GET | `/api/events/:id/referral?guest=` | Guest invite code, share link, successful referrals, covers earned/used |
 | GET | `/api/music/search?q=` | Local crate + iTunes fallback |
 | POST | `/api/events/:id/hr` | Guest BPM sample |
 
 Heart-rate is a **vibe meter**, not a medical device.
+
+## Referrals · earn a cover
+
+Each checked-in guest gets a 6-character invite code and a link `/join/:eventId?ref=CODE`. When someone pays (or redeems a cover) and completes check-in with that code, the inviter earns **one $5 door cover**. Covers sit on the inviter's code; they redeem at the door with **Use a free cover**. Self-referrals and unknown codes are ignored.

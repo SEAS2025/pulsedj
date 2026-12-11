@@ -1,4 +1,4 @@
-import { api, copyText, pathId } from "./common.js";
+import { api, copyText, param, pathId } from "./common.js";
 
 const eventId = pathId();
 const ORDER_KEY = `pulsedj-order-${eventId}`;
@@ -56,7 +56,10 @@ function showInvoice(row) {
 
 function unlockCheckin() {
   checkin.hidden = false;
-  payGate.querySelector("h3").textContent = "Door paid · $5 BTC confirmed";
+  const viaCover = order?.paidVia === "cover" || currentOrder()?.paidVia === "cover";
+  payGate.querySelector("h3").textContent = viaCover
+    ? "Cover applied · door is open"
+    : "Door paid · $5 BTC confirmed";
 }
 
 async function createInvoice() {
@@ -69,6 +72,36 @@ async function createInvoice() {
     if (data.dev) simPay.hidden = false;
     showInvoice(data);
   } catch (err) {
+    payStatus.textContent = err.message;
+  }
+}
+
+async function redeemCover() {
+  const coverCode = document.getElementById("coverCode").value.trim();
+  payStatus.hidden = false;
+  if (!coverCode) {
+    payStatus.textContent = "Enter your PulseDJ code to use a free cover.";
+    return;
+  }
+  payStatus.textContent = "Checking cover credit…";
+  try {
+    const data = await api(`/api/events/${eventId}/order`, {
+      method: "POST",
+      body: JSON.stringify({ coverCode }),
+    });
+    saveOrder(data);
+    payStatus.className = "status ok";
+    payStatus.textContent = "Cover applied — $5 door is on us.";
+    showInvoice({
+      ...data,
+      amount_btc: "0",
+      amount_sats: 0,
+      usd: 0,
+      address: "cover credit",
+      status: "ready",
+    });
+  } catch (err) {
+    payStatus.className = "status";
     payStatus.textContent = err.message;
   }
 }
@@ -161,6 +194,7 @@ async function loadSearch(q) {
 }
 
 document.getElementById("payBtn").addEventListener("click", createInvoice);
+document.getElementById("coverBtn")?.addEventListener("click", () => redeemCover());
 document.getElementById("copyInv").addEventListener("click", (e) => {
   copyText(document.getElementById("invAddr").textContent.trim(), e.currentTarget);
 });
@@ -216,6 +250,7 @@ checkin.addEventListener("submit", async (e) => {
         consentHeartRate: document.getElementById("consentHr").checked,
         mode: "picks",
         tracks: picks,
+        referralCode: document.getElementById("referralCode")?.value.trim() || "",
       }),
     });
     window.location.href = data.redirectTo;
@@ -238,6 +273,13 @@ async function boot() {
   if (order) {
     showInvoice(order);
     pollOrder();
+  }
+  const ref = param("ref");
+  const refInput = document.getElementById("referralCode");
+  const refHint = document.getElementById("refHint");
+  if (ref && refInput) {
+    refInput.value = ref;
+    if (refHint) refHint.textContent = `Invited with code ${ref.toUpperCase()}`;
   }
   loadSearch("punk");
   updateHint();

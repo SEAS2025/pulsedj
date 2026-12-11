@@ -23,7 +23,14 @@
       <p class="kicker">Door · $5 BTC</p>
       <h3>Pay the exact amount. Gate unlocks after one confirmation.</h3>
       <p class="fog" style="margin:0.5rem 0 1rem">Unique satoshis identify your ticket — same method as the ATN Scope Link store. No account. Save the access key.</p>
-      <button class="btn" id="payBtn" type="button">Create $5 invoice</button>
+      <label>
+        <span class="kicker">Free cover</span>
+        <input class="field" id="coverCode" placeholder="Your PulseDJ code (if you earned a cover)" autocomplete="off" style="margin:0.4rem 0">
+      </label>
+      <div class="cta-row" style="margin-top:0.6rem">
+        <button class="btn" id="payBtn" type="button">Create $5 invoice</button>
+        <button class="btn btn-ghost" id="coverBtn" type="button">Use a free cover</button>
+      </div>
       <p class="status" id="payStatus" hidden></p>
       <div id="invoice" hidden>
         <p class="amount"><span id="invBtc">—</span> BTC</p>
@@ -51,8 +58,13 @@
         <div class="picks" id="picks" style="margin-top:0.6rem"></div>
         <ul class="track-list" id="results" style="margin-top:0.6rem"></ul>
       </div>
+      <label>
+        <span class="kicker">3. Invite code (optional)</span>
+        <input class="field" id="referralCode" placeholder="Friend's PulseDJ code" autocomplete="off">
+        <span class="fog" id="refHint" style="font-size:0.8rem"></span>
+      </label>
       <fieldset class="consent">
-        <legend class="kicker">3. Required consents</legend>
+        <legend class="kicker">4. Required consents</legend>
         <label>
           <input type="checkbox" id="consentSongs">
           <span>I share these song picks with PulseDJ so the DJ can build a crowd playlist for this event only.</span>

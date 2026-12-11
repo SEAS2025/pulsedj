@@ -1,4 +1,4 @@
-import { api, param, pathId } from "./common.js";
+import { api, copyText, param, pathId } from "./common.js";
 import {
   connectBluetoothHeartRate,
   parsePastedBpm,
@@ -74,6 +74,26 @@ async function refresh() {
         )
         .join("")
     : `<p class="fog">Crate is warming up.</p>`;
+  loadReferral().catch(() => {});
+}
+
+async function loadReferral() {
+  if (!guestId) return;
+  const data = await api(`/api/events/${eventId}/referral?guest=${encodeURIComponent(guestId)}`);
+  const codeEl = document.getElementById("refCode");
+  const linkEl = document.getElementById("refLink");
+  const stats = document.getElementById("refStats");
+  const list = document.getElementById("refInvitees");
+  if (codeEl) codeEl.textContent = data.code || "—";
+  if (linkEl) linkEl.textContent = data.link || "";
+  if (stats) {
+    stats.textContent = `${data.successfulReferrals || 0} successful referral${data.successfulReferrals === 1 ? "" : "s"} · ${data.coverAvailable || 0} cover${data.coverAvailable === 1 ? "" : "s"} available`;
+  }
+  if (list) {
+    list.innerHTML = (data.invitees || [])
+      .map((p) => `<li>${p.displayName} joined</li>`)
+      .join("");
+  }
 }
 
 document.getElementById("sendHr").addEventListener("click", () => {
@@ -113,6 +133,14 @@ document.getElementById("bleConnect").addEventListener("click", async () => {
 });
 
 document.getElementById("hrAuto").addEventListener("change", setupAutoSend);
+document.getElementById("copyRefLink")?.addEventListener("click", (e) => {
+  const link = document.getElementById("refLink")?.textContent?.trim();
+  if (link) copyText(link, e.currentTarget);
+});
+document.getElementById("copyRefCode")?.addEventListener("click", (e) => {
+  const code = document.getElementById("refCode")?.textContent?.trim();
+  if (code && code !== "—") copyText(code, e.currentTarget);
+});
 
 if (!guestId) {
   document.getElementById("hello").textContent = "Missing guest ticket — scan the door QR and check in first.";

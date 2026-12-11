@@ -48,6 +48,12 @@ import {
   markReady,
 } from "./lib/btc.js";
 import { NIGHT } from "./lib/night-defaults.js";
+import {
+  attachReferralAccount,
+  completeReferral,
+  redeemCover,
+  referralPublic,
+} from "./lib/referrals.js";
 
 export const app = express();
 export const PORT = Number(process.env.PORT || 4748);
@@ -548,6 +554,48 @@ app.post("/api/events/:id/deck/skip", async (req, res) => {
 app.post("/api/events/:id/order", async (req, res) => {
   const ev = db().events[req.params.id];
   if (!ev) return json(res, { error: "event not found" }, 404);
+  const coverCode = String(req.body?.coverCode || "").trim();
+  if (coverCode) {
+    let account;
+    try {
+      account = redeemCover(db(), coverCode);
+    } catch (err) {
+      return json(res, { error: err.message }, err.status || 400);
+    }
+    const oid = newId();
+    const akey = accessKey();
+    const now = nowSec();
+    const row = {
+      id: oid,
+      sku: "entry",
+      usd: 0,
+      event_id: ev.id,
+      amount_sats: 0,
+      access_key: akey,
+      status: "ready",
+      txid: null,
+      confirmations: CONFIRMATIONS,
+      created_at: now,
+      expires_at: now + INVOICE_TTL_SEC,
+      paid_at: now,
+      ready_at: now,
+      attendee_id: null,
+      paidVia: "cover",
+      coverCode: account.code,
+    };
+    db().orders[oid] = row;
+    await save();
+    return json(res, {
+      ...publicOrder(row, true),
+      address: "",
+      uri: "",
+      qr_svg: "",
+      btc_usd: null,
+      paidVia: "cover",
+      coverCode: account.code,
+      dev: isDev(),
+    });
+  }
   let addr;
   try {
     addr = requireAddress();
@@ -601,7 +649,15 @@ app.get("/api/order", async (req, res) => {
   if (!row || row.access_key !== key) return json(res, { error: "not found" }, 404);
   await maybeScan();
   const fresh = db().orders[id];
-  json(res, { ...publicOrder(fresh, false), address: requireAddress(), ready: fresh.status === "ready" });
+  let address = "";
+  if (fresh.paidVia !== "cover") {
+    try {
+      address = requireAddress();
+    } catch {
+      address = "";
+    }
+  }
+  json(res, { ...publicOrder(fresh, false), address, ready: fresh.status === "ready" });
 });
 
 app.post("/api/order/simulate", async (req, res) => {
@@ -648,6 +704,8 @@ app.post("/api/events/:id/checkin", async (req, res) => {
     displayName,
     checkedInAt: now,
     orderId: order.id,
+    referredBy: null,
+    referralCode: null,
     consents: { spotify: true, heartRate: true, agreedAt: now },
     tracks: tracks.map((t) => ({
       id: String(t.id || newId()),
@@ -662,9 +720,29 @@ app.post("/api/events/:id/checkin", async (req, res) => {
     })),
   };
   order.attendee_id = aid;
+  const guest = db().attendees[aid];
+  attachReferralAccount(db(), guest);
+  completeReferral(db(), guest, body.referralCode || body.ref);
   await save();
   const origin = process.env.SITE_URL || `${req.protocol}://${req.get("host")}`;
-  json(res, { redirectTo: `${origin}/floor/${ev.id}?guest=${aid}`, attendee: { id: aid, displayName } });
+  json(res, {
+    redirectTo: `${origin}/floor/${ev.id}?guest=${aid}`,
+    attendee: { id: aid, displayName, referralCode: guest.referralCode },
+    referral: referralPublic(db(), guest, origin),
+  });
+});
+
+app.get("/api/events/:id/referral", async (req, res) => {
+  const ev = db().events[req.params.id];
+  if (!ev) return json(res, { error: "event not found" }, 404);
+  const guestId = String(req.query.guest || "");
+  const guest = db().attendees[guestId];
+  if (!guest || guest.eventId !== ev.id) return json(res, { error: "guest not found" }, 404);
+  const minted = !guest.referralCode;
+  attachReferralAccount(db(), guest);
+  if (minted) await save();
+  const origin = process.env.SITE_URL || `${req.protocol}://${req.get("host")}`;
+  json(res, referralPublic(db(), guest, origin));
 });
 
 app.post("/api/events/:id/hr", async (req, res) => {
